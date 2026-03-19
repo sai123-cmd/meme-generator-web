@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🐸 表情包制作器 | Meme Generator</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            min-height: 100vh;
+            background: #1a1a2e;
+            padding: 20px;
+        }
+        .container { max-width: 800px; margin: 0 auto; }
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 20px;
+            font-size: 28px;
+        }
+        
+        .meme-card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+        
+        .preview-area {
+            background: #f0f0f0;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 20px;
+            min-height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .preview-area img {
+            max-width: 100%;
+            max-height: 400px;
+            border-radius: 10px;
+        }
+        
+        .meme-canvas {
+            max-width: 100%;
+            max-height: 400px;
+        }
+        
+        .template-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .template-thumb {
+            aspect-ratio: 1;
+            background: #e0e0e0;
+            border-radius: 10px;
+            cursor: pointer;
+            overflow: hidden;
+            border: 3px solid transparent;
+            transition: all 0.3s;
+        }
+        
+        .template-thumb:hover, .template-thumb.active {
+            border-color: #667eea;
+            transform: scale(1.05);
+        }
+        
+        .template-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .input-group { margin-bottom: 15px; }
+        .input-group label {
+            display: block;
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+        .input-group input, .input-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+        }
+        .input-group textarea { resize: vertical; min-height: 80px; }
+        
+        .text-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .font-options {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+        
+        .font-btn {
+            padding: 8px 16px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .font-btn.active { background: #667eea; color: white; }
+        
+        .color-options {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .color-options label { color: #666; font-size: 14px; }
+        
+        .color-options input[type="color"] {
+            width: 50px;
+            height: 40px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 15px;
+        }
+        
+        .action-btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .action-btn:hover { transform: scale(1.02); }
+        .upload-btn { background: #667eea; color: white; }
+        .download-btn { background: #10b981; color: white; }
+        
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #10b981;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 10px;
+            display: none;
+            z-index: 1000;
+        }
+        .toast.show { display: block; }
+        
+        @media (max-width: 768px) {
+            .template-grid { grid-template-columns: repeat(2, 1fr); }
+            .text-controls { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🐸 表情包制作器</h1>
+        
+        <div class="meme-card">
+            <div class="template-grid" id="templateGrid"></div>
+            
+            <div class="preview-area" id="previewArea">
+                <canvas id="memeCanvas" class="meme-canvas"></canvas>
+            </div>
+            
+            <div class="input-group">
+                <label>上传自己的图片</label>
+                <input type="file" id="imageUpload" accept="image/*" onchange="handleImageUpload(event)">
+            </div>
+            
+            <div class="text-controls">
+                <div class="input-group">
+                    <label>顶部文字</label>
+                    <input type="text" id="topText" placeholder="顶部文字" oninput="drawMeme()">
+                </div>
+                <div class="input-group">
+                    <label>底部文字</label>
+                    <input type="text" id="bottomText" placeholder="底部文字" oninput="drawMeme()">
+                </div>
+            </div>
+            
+            <div class="font-options">
+                <button class="font-btn active" onclick="setFont('Impact')">Impact</button>
+                <button class="font-btn" onclick="setFont('Arial')">Arial</button>
+                <button class="font-btn" onclick="setFont('Comic Sans MS')">Comic Sans</button>
+                <button class="font-btn" onclick="setFont('Courier New')">Courier</button>
+            </div>
+            
+            <div class="color-options">
+                <label>文字颜色:</label>
+                <input type="color" id="textColor" value="#ffffff" onchange="drawMeme()">
+                <label>描边颜色:</label>
+                <input type="color" id="strokeColor" value="#000000" onchange="drawMeme()">
+            </div>
+            
+            <div class="actions">
+                <button class="action-btn upload-btn" onclick="document.getElementById('imageUpload').click()">📤 上传图片</button>
+                <button class="action-btn download-btn" onclick="downloadMeme()">📥 下载表情包</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const templates = [
+            { name: 'Drake', url: 'https://i.imgflip.com/30b1gx.jpg' },
+            { name: 'Distracted', url: 'https://i.imgflip.com/1ur9b0.jpg' },
+            { name: 'Two Buttons', url: 'https://i.imgflip.com/1g8my4.jpg' },
+            { name: 'Change Mind', url: 'https://i.imgflip.com/24y43o.jpg' },
+            { name: 'Disaster Girl', url: 'https://i.imgflip.com/23ls.jpg' },
+            { name: 'Success Kid', url: 'https://i.imgflip.com/1bhk.jpg' },
+            { name: 'Bad Luck Brian', url: 'https://i.imgflip.com/1bij.jpg' },
+            { name: 'One Does Not', url: 'https://i.imgflip.com/1b8k.jpg' }
+        ];
+        
+        let currentImage = new Image();
+        let currentFont = 'Impact';
+        let canvas, ctx;
+        
+        function init() {
+            canvas = document.getElementById('memeCanvas');
+            ctx = canvas.getContext('2d');
+            
+            renderTemplates();
+            loadTemplate(0);
+        }
+        
+        function renderTemplates() {
+            const grid = document.getElementById('templateGrid');
+            grid.innerHTML = templates.map((t, i) => `
+                <div class="template-thumb ${i === 0 ? 'active' : ''}" onclick="loadTemplate(${i})">
+                    <img src="${t.url}" alt="${t.name}">
+                </div>
+            `).join('');
+        }
+        
+        function loadTemplate(index) {
+            document.querySelectorAll('.template-thumb').forEach((t, i) => {
+                t.classList.toggle('active', i === index);
+            });
+            
+            currentImage.crossOrigin = 'anonymous';
+            currentImage.onload = () => {
+                canvas.width = currentImage.width;
+                canvas.height = currentImage.height;
+                drawMeme();
+            };
+            currentImage.src = templates[index].url;
+        }
+        
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                currentImage.onload = () => {
+                    canvas.width = currentImage.width;
+                    canvas.height = currentImage.height;
+                    drawMeme();
+                };
+                currentImage.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        function drawMeme() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(currentImage, 0, 0);
+            
+            const topText = document.getElementById('topText').value.toUpperCase();
+            const bottomText = document.getElementById('bottomText').value.toUpperCase();
+            const textColor = document.getElementById('textColor').value;
+            const strokeColor = document.getElementById('strokeColor').value;
+            
+            const fontSize = canvas.width / 10;
+            ctx.font = `bold ${fontSize}px ${currentFont}`;
+            ctx.textAlign = 'center';
+            ctx.fillStyle = textColor;
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = fontSize / 15;
+            ctx.lineJoin = 'round';
+            
+            if (topText) {
+                ctx.strokeText(topText, canvas.width / 2, fontSize + 10);
+                ctx.fillText(topText, canvas.width / 2, fontSize + 10);
+            }
+            
+            if (bottomText) {
+                ctx.strokeText(bottomText, canvas.width / 2, canvas.height - 20);
+                ctx.fillText(bottomText, canvas.width / 2, canvas.height - 20);
+            }
+        }
+        
+        function setFont(font) {
+            currentFont = font;
+            document.querySelectorAll('.font-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.textContent.includes(font.split(' ')[0]));
+            });
+            drawMeme();
+        }
+        
+        function downloadMeme() {
+            const link = document.createElement('a');
+            link.download = 'meme.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            showToast('表情包已下载！');
+        }
+        
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = '✓ ' + msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+        
+        init();
+    </script>
+</body>
+</html>
